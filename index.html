@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CashReward App</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Monetag SDK -->
+  <script src="https://libtl.com/sdk.js" data-zone="10067620" data-sdk="show_10067620"></script>
+</head>
+<body class="bg-gray-100 text-gray-800">
+<div class="max-w-md mx-auto p-4">
+  <h1 class="text-2xl font-bold text-center mb-4">💰 CashReward App</h1>
+
+  <div id="auth-section" class="space-y-4">
+    <input id="email" type="email" placeholder="ইমেইল লিখুন" class="w-full p-2 border rounded">
+    <input id="password" type="password" placeholder="পাসওয়ার্ড লিখুন" class="w-full p-2 border rounded">
+    <input id="name" type="text" placeholder="নাম লিখুন (শুধু সাইনআপের সময়)" class="w-full p-2 border rounded">
+    <button id="signup-btn" class="w-full bg-green-500 text-white p-2 rounded">সাইন আপ</button>
+    <button id="login-btn" class="w-full bg-blue-500 text-white p-2 rounded">লগইন</button>
+  </div>
+
+  <div id="app-section" class="hidden mt-6 space-y-4">
+    <p id="user-name" class="text-lg font-semibold"></p>
+    <p id="user-balance" class="text-xl font-bold"></p>
+    <p id="coin-value-info" class="text-sm text-gray-600"></p>
+
+    <div class="bg-white rounded-xl shadow p-4 text-center">
+      <p class="font-semibold mb-2">বিজ্ঞাপন দেখুন ও কয়েন অর্জন করুন</p>
+      <button id="ad-btn" class="bg-yellow-400 text-black px-4 py-2 rounded font-bold">▶ বিজ্ঞাপন দেখুন</button>
+    </div>
+
+    <div class="bg-white rounded-xl shadow p-4 space-y-3">
+      <h2 class="text-lg font-bold text-center">💸 Withdraw Coins</h2>
+      <select id="withdraw-method" class="w-full p-2 border rounded">
+        <option value="">পেমেন্ট মেথড নির্বাচন করুন</option>
+        <option value="Bkash">Bkash</option>
+        <option value="Nagad">Nagad</option>
+      </select>
+      <input id="withdraw-number" type="text" placeholder="মোবাইল নম্বর (11 digit)" class="w-full p-2 border rounded">
+      <input id="withdraw-amount" type="number" placeholder="কয়েনের পরিমাণ (min 1000)" class="w-full p-2 border rounded">
+      <button id="withdraw-btn" class="w-full bg-green-600 text-white p-2 rounded font-bold">Withdraw Request দিন</button>
+    </div>
+
+    <button id="logout-btn" class="w-full bg-red-500 text-white p-2 rounded">লগআউট</button>
+  </div>
+
+  <div id="alert" class="hidden mt-4 p-3 rounded text-center"></div>
+</div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+import { getFirestore, doc, setDoc, updateDoc, getDoc, addDoc, collection, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyCmrb_b2s8Q6oWI6QeQAgtuExAdEab8OaQ",
+  authDomain: "end-earn.firebaseapp.com",
+  databaseURL: "https://end-earn-default-rtdb.firebaseio.com",
+  projectId: "end-earn",
+  storageBucket: "end-earn.firebasestorage.app",
+  messagingSenderId: "962140095963",
+  appId: "1:962140095963:web:466ba6e02f7f558cea13fe"
+};
+
+const app = initializeApp(firebaseConfig);
+const db = getFirestore(app);
+const auth = getAuth(app);
+
+const authSection = document.getElementById('auth-section');
+const appSection = document.getElementById('app-section');
+const userNameEl = document.getElementById('user-name');
+const userBalanceEl = document.getElementById('user-balance');
+const coinValueInfoEl = document.getElementById('coin-value-info');
+const alertBox = document.getElementById('alert');
+
+const email = document.getElementById('email');
+const password = document.getElementById('password');
+const nameInput = document.getElementById('name');
+const adBtn = document.getElementById('ad-btn');
+
+let currentUser = null;
+let userData = {};
+const appConfig = { coinValueCoins: 1000, coinValueInr: 10, adReward: 10 };
+
+function showAlert(msg, color="bg-blue-100"){
+  alertBox.textContent = msg;
+  alertBox.className = `${color} mt-4 p-3 rounded text-center`;
+  alertBox.classList.remove("hidden");
+  setTimeout(()=>alertBox.classList.add("hidden"),3000);
+}
+
+// Signup
+document.getElementById('signup-btn').addEventListener('click', async ()=>{
+  const emailVal=email.value.trim();
+  const passVal=password.value.trim();
+  const nameVal=nameInput.value.trim();
+  if(!emailVal||!passVal||!nameVal) return showAlert("সব ঘর পূরণ করুন!", "bg-red-200");
+  try{
+    const userCred=await createUserWithEmailAndPassword(auth,emailVal,passVal);
+    await setDoc(doc(db,"users",userCred.user.uid),{name:nameVal,email:emailVal,balance:0});
+    showAlert("অ্যাকাউন্ট তৈরি হয়েছে ✅");
+  }catch(err){showAlert("ত্রুটি: "+err.message,"bg-red-200");}
+});
+
+// Login
+document.getElementById('login-btn').addEventListener('click', async ()=>{
+  const emailVal=email.value.trim();
+  const passVal=password.value.trim();
+  try{await signInWithEmailAndPassword(auth,emailVal,passVal);showAlert("লগইন সফল ✅");}
+  catch{showAlert("লগইন ব্যর্থ ❌","bg-red-200");}
+});
+
+// Auto-login
+onAuthStateChanged(auth,async(user)=>{
+  if(user){
+    currentUser=user;
+    const docSnap=await getDoc(doc(db,"users",user.uid));
+    userData=docSnap.data();
+    authSection.classList.add("hidden");
+    appSection.classList.remove("hidden");
+    userNameEl.textContent=`👤 ${userData.name}`;
+    userBalanceEl.textContent=`💰 ব্যালান্স: ${userData.balance||0} কয়েন`;
+    coinValueInfoEl.textContent=`${appConfig.coinValueCoins} Coins = ৳${appConfig.coinValueInr}`;
+  }else{
+    authSection.classList.remove("hidden");
+    appSection.classList.add("hidden");
+  }
+});
+
+// Logout
+document.getElementById('logout-btn').addEventListener('click',()=>{signOut(auth);showAlert("লগআউট সম্পন্ন ✅");});
+
+// Withdraw
+document.getElementById('withdraw-btn').addEventListener('click', async ()=>{
+  const method=document.getElementById('withdraw-method').value;
+  const number=document.getElementById('withdraw-number').value.trim();
+  const amount=parseInt(document.getElementById('withdraw-amount').value);
+  if(!method||!number||!amount) return showAlert("সব ঘর পূরণ করুন!","bg-red-200");
+  if(amount<1000) return showAlert("ন্যূনতম 1000 কয়েন প্রয়োজন!","bg-red-200");
+  if(amount>(userData.balance||0)) return showAlert("পর্যাপ্ত কয়েন নেই!","bg-red-200");
+  try{
+    await addDoc(collection(db,"withdrawRequests"),{uid:currentUser.uid,name:userData.name,method,number,amount,time:serverTimestamp(),status:"Pending"});
+    userData.balance-=amount;
+    await updateDoc(doc(db,"users",currentUser.uid),{balance:userData.balance});
+    userBalanceEl.textContent=`💰 ব্যালান্স: ${userData.balance} কয়েন`;
+    showAlert("Withdraw Request পাঠানো হয়েছে ✅");
+  }catch(err){showAlert("ত্রুটি: "+err.message,"bg-red-200");}
+});
+
+// Monetag Ad + Reward
+adBtn.addEventListener('click',()=>{
+  if(typeof show_10067620==="function"){show_10067620();}
+  else{showAlert("Ad লোড হয়নি!","bg-red-200");}
+});
+
+// Monetag Reward Hook
+// Hopweb বা Telegram Mini App এ এইভাবে Reward কাজ করে
+if(window.MonetaReward){
+  window.MonetaReward = async function(reward){
+    if(!currentUser) return;
+    userData.balance += appConfig.adReward;
+    await updateDoc(doc(db,"users",currentUser.uid),{balance:userData.balance});
+    userBalanceEl.textContent=`💰 ব্যালান্স: ${userData.balance} কয়েন`;
+    showAlert(`Ad দেখার জন্য ${appConfig.adReward} Coins পেয়েছো 🎉`);
+  }
+}
+
+</script>
+</body>
+</html>
